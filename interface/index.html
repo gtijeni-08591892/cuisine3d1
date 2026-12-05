@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cuisine3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<!-- barre du projet -->
+<header class="barre">
+  <div class="logo"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><rect x="3" y="6" width="26" height="20" rx="3" fill="#2563eb"/><path d="M3 13h26M16 13v13" stroke="#fff" stroke-width="2.2" fill="none"/></svg>Cuisine<b>3D</b></div>
+  <label class="champ-entete">Projet <input id="p-nom" type="text" placeholder="Cuisine Tremblay"></label>
+  <label class="champ-entete">Client <input id="p-client" type="text" placeholder="M. Tremblay"></label>
+  <div class="espace"></div>
+  <div class="histo" role="group" aria-label="Historique des modifications">
+    <button id="b-annuler" class="fantome" data-ic="annuler" title="Annuler (Ctrl+Z)" disabled>Annuler</button>
+    <button id="b-retablir" class="fantome" data-ic="retablir" title="Rétablir (Ctrl+Y)" disabled>Rétablir</button>
+  </div>
+  <button id="b-nouveau" class="fantome act-creer" data-ic="nouveau">Nouveau</button>
+  <label class="sel-ic" title="Ouvrir un projet enregistré"><span data-ic="dossier"></span><select id="b-ouvrir"><option value="">Ouvrir…</option></select></label>
+  <button id="b-sauver" class="act-sortie" data-ic="enregistrer">Enregistrer</button>
+  <span class="sep-v" aria-hidden="true"></span>
+  <button id="b-outil" class="puce-outil" title="Changer l'outil de coupe"></button>
+  <button id="b-cnc" class="act-sortie" title="Télécharger les fichiers de coupe CNC (un DXF par panneau, dans un ZIP)" data-ic="cnc">Fichier CNC</button>
+      <button id="b-exporter" class="principal" data-ic="telecharger">Exporter</button>
+  <button id="b-plus" class="fantome" data-ic="plus_menu" data-menu="menu-plus" aria-haspopup="true" aria-expanded="false" title="Autres réglages">Plus ▾</button>
+</header>
+
+
+<main class="corps">
+  <!-- barre latérale gauche : outils de conception -->
+  <nav class="panneau gauche outils-conception" aria-label="Outils de conception">
+    <div class="titre-outils">Concevoir</div>
+    <button class="tuile tuile-biblio outil-g" id="b-bibliotheque" data-act="creer" title="Bibliothèque : caissons standard et modèles personnalisés"><svg viewBox="0 0 48 48"><path d="M8 8h9v32H8zM19.5 8h9v32h-9z"/><path d="M31 10.5l8.5-2.3 8.2 30.6-8.6 2.3z"/><path d="M8 14h9M19.5 14h9M8 34h9M19.5 34h9"/></svg><span>Bibliothèque</span></button>
+      <button class="tuile outil-g" id="b-caissons" data-act="creer" data-menu="menu-caissons" aria-haspopup="true" aria-expanded="false" aria-controls="menu-caissons" title="Ajouter un caisson : bas, à tiroirs, haut, colonne"><svg viewBox="0 0 48 48"><path d="M8 14h32"/><path d="M10 17h28v21H10z"/><path d="M24 17v21"/><path d="M21 22v4M27 22v4"/></svg><span>Caissons ▾</span></button>
+      <button class="tuile outil-g" id="b-electro" data-act="creer" data-menu="menu-electro" aria-haspopup="true" aria-expanded="false" aria-controls="menu-electro" title="Ajouter un évier ou un électroménager : cuisinière, réfrigérateur, lave-vaisselle, hotte"><svg viewBox="0 0 48 48"><path d="M8 8h32v34H8z"/><path d="M8 16h32"/><path d="M13 22h22v14H13z"/><circle cx="15" cy="12" r="1.5"/><circle cx="22" cy="12" r="1.5"/></svg><span>Équipements ▾</span></button>
+      <button class="tuile outil-g" id="b-ouvertures" data-act="creer" data-menu="menu-ouvertures" aria-haspopup="true" aria-expanded="false" aria-controls="menu-ouvertures" title="Ajouter une fenêtre, une porte ou un poteau dans le mur"><svg viewBox="0 0 48 48"><path d="M9 8h30v28H9z"/><path d="M24 8v28M9 22h30"/><path d="M6 36h36"/></svg><span>Murs ▾</span></button>
+    <div class="sep-h" aria-hidden="true"></div>
+    <div class="titre-outils">Afficher</div>
+    <button class="outil-g" id="b-cotes" data-ic="cote" title="Afficher les cotes (en mm)">Cotes</button>
+      <button class="outil-g" id="b-options-vue" data-ic="plus_menu" data-menu="menu-options-vue" aria-haspopup="true" aria-expanded="false" title="Autres options d'affichage">Plus ▾</button>
+      <button class="outil-g" id="b-plein" title="Agrandir la vue : cache les panneaux autour (touche F11 du clavier pour tout l'écran)" data-ic="agrandir">Agrandir</button>
+  </nav>
+
+  <!-- zone centrale : 3D ou plans + panneau du bas -->
+  <div class="centre">
+    <div class="separateur sep-gauche" data-sep="g" title="Glisser pour élargir ou réduire le panneau · double-clic : taille normale"></div>
+    <div class="separateur sep-droite" data-sep="d" title="Glisser pour élargir ou réduire l'inspecteur · double-clic : taille normale"></div>
+    <button type="button" class="replier replier-g" id="b-replier-g" title="Cacher ou montrer la barre d'outils de gauche"></button>
+    <button type="button" class="replier replier-d" id="b-replier-d" title="Cacher ou montrer le panneau Propriétés / Pièce / Projet"></button>
+    <div class="barre-vue">
+      <div class="outils modes">
+      <button data-mode="releve" data-ic="releve" title="Mesures prises sur place et demande du client, au début du projet">Relevé</button>
+      <button data-mode="plan2d" data-ic="plan">Plan 2D</button>
+      <button data-mode="3d" data-ic="cube" class="actif">3D</button>
+      <button data-mode="plans" data-ic="coupe">Plans de coupe</button>
+      <button data-mode="devis" data-ic="devis" title="Devis pour le client : prix par caisson, options, taxes">Devis</button>
+      <button data-mode="rapport" data-ic="rapport" title="Rapport de production (consommation de matière, caissons produits)">Rapport</button>
+    </div>
+    </div>
+    <section class="scene">
+      <div id="vue3d"></div>
+      <!-- outils de la vue 3D : vues et cadrage (en haut à gauche), cube de navigation, barre d'affichage (en bas) -->
+      <div class="outils-3d outils vues groupe-vue" role="toolbar" aria-label="Vues de la 3D">
+        <button data-vue="3d" data-ic="cube" class="actif" title="Vue en perspective">3D</button>
+        <button data-vue="face" data-ic="face" title="Vue de face">Face</button>
+        <button data-vue="dessus" data-ic="dessus" title="Vue de dessus">Dessus</button>
+        <span class="seph" aria-hidden="true"></span>
+        <button type="button" id="b3-tout" data-ic="ajuster" title="Cadrer toute la cuisine">Tout voir</button>
+        <button type="button" id="b3-plein" data-ic="agrandir" title="Plein écran : présentation pour le client (Échap pour revenir)">Plein écran</button>
+      </div>
+      <svg id="cube-nav" class="cube-nav" viewBox="0 0 96 96" role="group" aria-label="Cube de navigation : clique une face">
+        <path data-vue="dessus" class="face-cube" d="M48 8 L82 26 L48 44 L14 26 Z"/>
+        <path data-vue="face" class="face-cube" d="M14 26 L48 44 L48 84 L14 66 Z"/>
+        <path data-vue="3d" class="face-cube" d="M82 26 L48 44 L48 84 L82 66 Z"/>
+        <text x="48" y="30" text-anchor="middle">DESSUS</text>
+        <text x="31" y="60" text-anchor="middle">FACE</text>
+        <text x="65" y="60" text-anchor="middle">3D</text>
+      </svg>
+      <div class="presentation-haut outils" role="toolbar" aria-label="Présentation">
+        <button type="button" id="b3-affichage" data-ic="reglages" data-menu="menu-affichage-3d" aria-haspopup="true" aria-expanded="false">Affichage ▾</button>
+        <button type="button" id="b3-quitter" data-ic="fermer" title="Revenir à la conception (Échap)">Quitter le plein écran</button>
+      </div>
+      <div class="barre-3d" role="toolbar" aria-label="Affichage de la 3D">
+        <button type="button" id="b3-cotes" data-ic="cote" title="Afficher les cotes (en mm)">Cotes</button>
+        <button type="button" id="b3-axes" class="travail" data-ic="axe" title="Milieu (axe) de chaque mur">Axes</button>
+        <button type="button" id="b3-ouvrir" data-ic="porte" title="Ouvrir toutes les portes et tous les tiroirs"><span class="travail">Ouvrir</span><span class="client">Ouvrir les portes</span></button>
+        <span class="sep-v travail" aria-hidden="true"></span>
+        <span id="b3-reglages" class="b3-reglages travail">
+      <label class="angle-vue qualite-3d" title="Netteté de l'image 3D et ombres. « Maximale » peut ralentir un ordinateur ancien.">Qualité
+        <select id="qualite-3d"><option value="normale">Normale</option><option value="haute">Haute</option><option value="maximale">Maximale</option></select></label>
+      <label class="angle-vue" title="Angle de vision de la caméra : plus grand = on voit plus large">Angle
+        <input id="angle-vue" type="range" min="30" max="100" step="5" value="50"> <span id="angle-valeur">50°</span></label>
+        </span>
+        <span class="sep-v" aria-hidden="true"></span>
+        <button type="button" id="b3-image" data-ic="telecharger" title="Enregistrer l'image de la 3D (PNG)"><span class="travail">Image</span><span class="client">Image pour le client</span></button>
+      </div>
+      <div class="legende">
+        <span><i class="pastille err"></i>Erreur</span>
+        <span><i class="pastille avert"></i>Avertissement</span>
+        <span><i class="pastille sel"></i>Sélection</span>
+      </div>
+      <div id="mini-barre" class="mini-barre cache" role="toolbar" aria-label="Caisson choisi">
+        <button type="button" id="mb-tourner" data-ic="tourner">Tourner</button>
+        <button type="button" id="mb-copier" data-ic="dupliquer">Copier</button>
+        <button type="button" id="mb-supprimer" data-ic="supprimer">Supprimer</button>
+      </div>
+      <div id="plan2d" class="plan2d cache">
+        <div class="plans-barre">
+          <div id="p2-vues" class="outils vues-2d">
+            <button data-v="plan" data-ic="plan" class="actif">Plan</button>
+            <button data-v="A" data-ic="mur" title="Élévation du mur A">Mur A</button>
+            <button data-v="B" data-ic="mur" title="Élévation du mur B">Mur B</button>
+            <button data-v="C" data-ic="mur" title="Élévation du mur C">Mur C</button>
+            <button data-v="D" data-ic="mur" title="Élévation du mur D">Mur D</button>
+            <button data-v="I" data-ic="mur" title="Élévation de l'îlot">Îlot</button>
+          </div>
+          <div id="p2-outils" class="outils-dessin" role="toolbar" aria-label="Dessiner sur le plan">
+            <button data-ic="curseur" data-outil="selection" class="actif" title="Choisir et déplacer (caissons, annotations)">Choisir</button>
+            <button data-ic="cote" data-outil="cote" title="Coter : clique-glisse d'un point à un autre">Cote</button>
+            <button data-ic="texte" data-outil="texte" title="Texte : clique à l'endroit voulu">Texte</button>
+            <button data-ic="fleche" data-outil="fleche" title="Flèche : clique-glisse du départ à la pointe">Flèche</button>
+            <button data-ic="zone" data-outil="zone" title="Zone ou objet : clique-glisse un rectangle">Objet</button>
+            <select id="p2-sorte-zone" title="Sorte d'objet à dessiner">
+              <option value="zone">Zone</option><option value="table">Table</option><option value="meuble">Meuble existant</option>
+              <option value="circulation">Passage</option><option value="obstacle">Obstacle</option></select>
+            <button data-ic="crayon" data-outil="mur" title="Murs au crayon : clique chaque angle ; clique le premier point pour fermer, double-clic ou Entrée pour finir, Échap pour annuler">Murs</button>
+            <button data-ic="caisson" data-outil="caisson" title="Poser un caisson : clique contre un mur (Maj : posé librement au sol)">Caisson</button>
+            <select id="p2-type-caisson" title="Caisson à poser">
+              <option value="bas">Bas</option><option value="tiroirs">Tiroirs</option><option value="haut">Haut</option>
+              <option value="colonne">Colonne</option><option value="evier">Évier</option>
+              <option value="angle_bas">Angle bas (L)</option><option value="angle_haut">Angle haut (L)</option>
+              <option value="aveugle_bas">Coin aveugle bas</option><option value="aveugle_haut">Coin aveugle haut</option></select>
+          </div>
+          <label class="p2-travail" title="Mur sur lequel tu travailles : son axe (milieu) reste affiché, avec le décalage des caissons">Mur de travail
+            <select id="p2-mur-travail"></select></label>
+          <span id="p2-aide" class="aide-2d">Glisser : déplacer · molette : zoom</span>
+          <div class="espace"></div>
+          <button id="p2-ajuster" data-ic="ajuster">Ajuster</button>
+          <button id="p2-imprimer" class="principal" data-ic="imprimer">Imprimer</button>
+        </div>
+        <svg id="p2-svg" class="p2-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="p2-vide" class="vide cache">Ajoute des caissons avec la barre de gauche ou la bibliothèque du bas : ils apparaissent ici et en 3D.</div>
+      </div>
+      <div id="vide" class="vide">Ajoute un caisson avec <b>Caissons ▾</b> ou la <b>Bibliothèque</b> (en bas : Meubles) pour commencer.</div>
+      <div id="plans" class="plans cache">
+        <div class="plans-barre">
+          <div id="pl-materiaux" class="puces"></div>
+          <div class="espace"></div>
+          <label class="mini"><span id="pl-trait-label">Disque</span> <input id="pl-trait" type="number" step="0.1" min="0" max="20" value="4"> mm</label>
+          <label class="case"><input id="pl-rotation" type="checkbox" checked> Tourner les pièces non veinées</label>
+          <button id="pl-imprimer" class="act-sortie" data-ic="imprimer">Imprimer</button>
+          <button id="pl-cnc" class="act-sortie" data-ic="cnc" title="Un DXF par panneau, dans un ZIP, pour le logiciel de la CNC">Fichier CNC (DXF)</button>
+          <button id="pl-pdf" class="principal" data-ic="telecharger">Télécharger le PDF</button>
+        </div>
+        <div class="plans-corps">
+          <div id="pl-vignettes" class="vignettes"></div>
+          <div class="plans-principal">
+            <div id="pl-entete" class="pl-entete"></div>
+            <div id="pl-dessin" class="pl-dessin"></div>
+            <div id="pl-info" class="pl-info"></div>
+          </div>
+        </div>
+        <div id="pl-bulle" class="bulle cache"></div>
+      </div>
+      <div id="releve" class="releve cache">
+        <div class="rp-barre">
+          <b class="rl-titre">Relevé des mesures</b>
+          <span id="rl-progres" class="rl-progres"></span>
+          <div class="espace"></div>
+          <button id="rl-imprimer" class="act-sortie" data-ic="imprimer">Imprimer la fiche</button>
+          <button id="rl-appliquer" class="principal" data-ic="valider">Appliquer à la conception</button>
+        </div>
+        <div class="rp-corps">
+          <p class="aide">Note les mesures prises sur place et coche chacune quand elle est vérifiée. « Appliquer à la conception » règle la forme, la longueur des murs et crée les fenêtres et les portes. Tout est enregistré avec le projet.</p>
+          <div class="rl-grille">
+            <section class="rp-carte"><h3>La pièce</h3><div id="rl-piece"></div></section>
+            <section class="rp-carte"><h3>Demande du client</h3><div id="rl-demande" class="rl-demande"></div>
+              <button id="rl-ajout-demande" class="rl-ajout-lien act-creer" data-ic="plus">Ajouter un point</button></section>
+          </div>
+          <section class="rp-carte"><h3>Fenêtres, portes et obstacles</h3>
+            <div id="rl-ajout" class="rl-ajout">
+              <span>Ajouter :</span>
+              <button data-type="fenetre" class="act-creer" data-ic="fenetre">Fenêtre</button><button data-type="porte" class="act-creer" data-ic="porte">Porte</button>
+              <button data-type="eau" class="act-creer" data-ic="eau">Arrivée d'eau</button><button data-type="evacuation" class="act-creer" data-ic="eau">Évacuation</button>
+              <button data-type="electricite" class="act-creer" data-ic="prise">Prise / électricité</button><button data-type="gaz" class="act-creer" data-ic="feu">Gaz</button>
+              <button data-type="radiateur" class="act-creer" data-ic="radiateur">Radiateur</button><button data-type="obstacle" class="act-creer" data-ic="mur">Poteau / obstacle</button>
+            </div>
+            <div id="rl-elements" class="rl-elements"></div>
+            <p class="aide">Mur : A au fond, B à gauche, C à droite, D en face. « Depuis le coin » : du début du mur au bord de l'élément. « Hauteur du bas » : du sol au bas de l'élément (allège d'une fenêtre).</p>
+          </section>
+          <div class="rl-grille">
+            <section class="rp-carte"><h3>Notes du chantier</h3><textarea id="rl-notes" rows="5" placeholder="Murs pas d'équerre, sol pas de niveau, accès, électricien à prévoir…"></textarea></section>
+            <section class="rp-carte"><h3>À vérifier</h3><ul id="rl-problemes" class="rl-problemes"></ul></section>
+          </div>
+        </div>
+      </div>
+      <div id="devis" class="rapport devis cache">
+        <div class="rp-barre">
+          <label class="mini">N° <input id="dv-numero" type="text" style="width: 130px"></label>
+          <label class="mini">Date <input id="dv-date" type="date"></label>
+          <label class="mini">Remise <input id="dv-remise" type="number" min="0" max="100" step="0.5" style="width: 70px" placeholder="0"> %</label>
+          <div class="espace"></div>
+          <button id="dv-tarifs" class="act-reglage" title="Prix unitaires, taxes, entreprise : modifiables selon ton marché" data-ic="reglages">Tarifs…</button>
+          <button id="dv-pdf" class="principal" data-ic="telecharger">PDF du devis</button>
+        </div>
+        <p id="dv-erreur" class="rp-erreur cache"></p>
+        <div class="rp-corps">
+          <p id="dv-entreprise-vide" class="dv-alerte cache">Le nom de ton entreprise n'apparaît pas encore sur le devis : <button type="button" id="dv-entreprise-lien" class="lien">renseigner les tarifs et l'entreprise</button>.</p>
+          <section class="rp-carte">
+            <table class="dv-table">
+              <thead><tr><th>Repère</th><th>Désignation</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Montant</th><th></th></tr></thead>
+              <tbody id="dv-lignes"></tbody>
+            </table>
+            <div class="dv-bas">
+              <label class="dv-notes">Notes pour le client<textarea id="dv-notes" rows="3" placeholder="Poignées, délais, ce qui est inclus ou non…"></textarea></label>
+              <div id="dv-totaux" class="dv-totaux"></div>
+            </div>
+          </section>
+          <p class="tf-aide">Le prix de chaque ligne vient des Tarifs. Tape un autre prix dans la colonne « Prix unitaire » pour ce projet seulement (↺ pour revenir au tarif).</p>
+        </div>
+      </div>
+      <div id="rapport" class="rapport cache">
+        <div class="rp-barre">
+          <label class="mini">Du <input id="rp-debut" type="month"></label>
+          <label class="mini">au <input id="rp-fin" type="month"></label>
+          <div class="rp-raccourcis puces" role="group" aria-label="Périodes rapides">
+            <button data-mois="1" data-ic="calendrier">Ce mois-ci</button>
+            <button data-mois="3" data-ic="calendrier">3 mois</button>
+            <button data-mois="6" class="actif" data-ic="calendrier">6 mois</button>
+            <button data-mois="12" data-ic="calendrier">12 mois</button>
+          </div>
+          <div class="espace"></div>
+          <label class="mini">Atelier <input id="rp-atelier" type="text" placeholder="Nom sur le rapport" style="width: 170px"></label>
+          <button id="rp-pdf" class="principal" data-ic="telecharger">Télécharger le PDF</button>
+        </div>
+        <p id="rp-erreur" class="rp-erreur cache"></p>
+        <div class="rp-corps">
+          <h2 id="rp-titre" class="rp-titre"></h2>
+          <div id="rp-tuiles" class="rp-tuiles"></div>
+          <div id="rp-vide" class="rp-vide cache"><b>Aucune production enregistrée sur cette période.</b><br>Un projet est compté le jour où il est exporté pour l'atelier (bouton Exporter). S'il est exporté de nouveau, c'est la date du dernier export qui compte.</div>
+          <div id="rp-contenu">
+            <div class="rp-grille">
+              <section class="rp-carte"><h3>Caissons produits par mois</h3><div id="rp-mois" class="rp-mois"></div></section>
+              <section class="rp-carte"><h3>Caissons par type</h3><div id="rp-types"></div>
+                <h3 class="rp-h3-suite">Utilisation de la matière</h3><div id="rp-global"></div></section>
+            </div>
+            <section class="rp-carte"><h3>Consommation par matériau</h3><div id="rp-materiaux" class="rp-materiaux"></div></section>
+          </div>
+          <section class="rp-carte"><h3>Rapports automatiques</h3>
+            <p class="rp-auto-aide">Au lancement du logiciel, le rapport du mois terminé et le rapport annuel (année terminée) sont créés tout seuls dans le dossier « projets/rapports ».</p>
+            <div id="rp-auto" class="rp-auto"></div></section>
+        </div>
+      </div>
+    </section>
+    <section class="bas-panneau">
+      <div class="separateur sep-bas" data-sep="b" title="Glisser pour agrandir ou réduire ce panneau · double-clic : taille normale"></div>
+      <nav class="onglets">
+        <span class="titre-biblio">Bibliothèque</span>
+        <button data-onglet="meubles" class="actif" data-ic="caisson">Meubles</button>
+        <button data-onglet="facades" data-ic="porte">Façades</button>
+        <button data-onglet="poignees" data-ic="vis">Poignées</button>
+        <button data-onglet="materiaux" data-ic="panneaux">Matériaux</button>
+        <span class="sep-v" aria-hidden="true"></span>
+        <button data-onglet="controles" data-ic="alerte">Contrôles <span id="nb-controles" class="badge"></span></button>
+        <button data-onglet="coupe" data-ic="liste">Liste de coupe</button>
+        <button data-onglet="accessoires" data-ic="vis">Accessoires</button>
+        <button data-onglet="matiere" data-ic="panneaux">Matière</button>
+        <span class="espace"></span>
+        <button type="button" id="b-replier-b" class="replier-b" title="Réduire ou agrandir ce panneau"></button>
+      </nav>
+      <div id="o-meubles" class="onglet onglet-biblio"></div>
+      <div id="o-facades" class="onglet onglet-biblio cache"></div>
+      <div id="o-poignees" class="onglet onglet-biblio cache"></div>
+      <div id="o-materiaux" class="onglet onglet-biblio cache"></div>
+      <div id="o-controles" class="onglet cache"></div>
+      <div id="o-coupe" class="onglet cache"></div>
+      <div id="o-accessoires" class="onglet cache"></div>
+      <div id="o-matiere" class="onglet cache"></div>
+    </section>
+  </div>
+
+  <!-- inspecteur -->
+  <aside class="panneau droite">
+    <nav class="onglets-droite" role="tablist" aria-label="Panneau de droite">
+      <button type="button" data-pd="proprietes" class="actif" data-ic="reglages">Propriétés</button>
+      <button type="button" data-pd="piece" data-ic="mur">Pièce</button>
+      <button type="button" data-pd="projet" data-ic="liste">Projet</button>
+    </nav>
+    <div id="pd-proprietes" class="pd-volet">
+    <div class="titre-inspecteur">Propriétés et dimensions</div>
+    <div id="ed-vide" class="ed-vide">Sélectionne un caisson ou un mur (dans la vue 3D, le Plan 2D ou l'onglet Projet) pour voir et modifier ses réglages.</div>
+    <section id="ed-mur" class="edition ed-mur cache" aria-live="polite"></section>
+    <section id="edition" class="edition cache">
+      <h2 class="nom-caisson"><span id="ed-titre"></span></h2>
+      <div id="ed-champs" class="grille2"></div>
+      <div id="ed-calcul" class="calcul"></div>
+      <div class="actions-edition">
+        <button id="ed-tourner" data-ic="tourner" title="Tourner de 90° (aussi : clic droit sur le caisson, ou touche R)">Tourner</button>
+        <button id="ed-dupliquer" class="act-creer" data-ic="dupliquer" title="Dupliquer à côté · aussi : Ctrl + glisser le caisson avec la souris (3D ou Plan 2D), ou Ctrl+C puis Ctrl+V">Dupliquer</button>
+        <button id="ed-supprimer" class="danger" data-ic="supprimer" title="Supprimer (touche Suppr)">Supprimer</button>
+        <button id="ed-plus" class="fantome" data-ic="plus_menu" data-menu="menu-ed-plus" aria-haspopup="true" aria-expanded="false" title="Autres actions">Plus ▾</button>
+      </div>
+    </section>
+    </div>
+    <div id="pd-piece" class="pd-volet cache">
+    <section>
+      <h2>Pièce</h2>
+      <div class="grille2">
+        <label class="large">Forme de la cuisine<select id="forme">
+          <option value="droit">Un mur (droit)</option>
+          <option value="L">En L (murs A + B)</option>
+          <option value="U">En U (murs A + B + C)</option>
+          <option value="parallele">Deux murs face à face (A + D)</option>
+          <option value="libre">Dessinée : murs et angles libres</option>
+        </select></label>
+        <div id="murs-retires" class="large murs-retires cache"></div>
+        <div id="murs-libres" class="large murs-libres cache"></div>
+        <label id="lbl-mur-a">Mur A (mm)<input id="mur-a" type="number" min="300" step="10" value="3600"></label>
+        <label id="lbl-mur-b" title="Mur de gauche, il part du coin avec le mur A">Mur B (mm)<input id="mur-b" type="number" min="300" step="10" value="2400"></label>
+        <label id="lbl-mur-c" class="cache" title="Mur de droite, il part du coin au bout du mur A">Mur C (mm)<input id="mur-c" type="number" min="300" step="10" value="2400"></label>
+        <label id="lbl-mur-d" class="cache" title="Mur en face du mur A, mesuré depuis la gauche">Mur D (mm)<input id="mur-d" type="number" min="300" step="10" value="3600"></label>
+        <label id="lbl-largeur-piece" class="cache" title="Distance entre la face du mur A et la face du mur D">Entre A et D (mm)<input id="largeur-piece" type="number" min="1200" step="10" value="2400"></label>
+        <label class="case large" title="Relie les murs opposés par des murs de liaison : la pièce est fermée en 3D et en plan (décor, sans caisson)"><input id="piece-fermee" type="checkbox" checked> Pièce fermée (murs de liaison)</label>
+        <label title="Épaisseur des murs, prise vers l'extérieur de la pièce (cloison ≈ 120, mur extérieur ≈ 300)">Épaisseur des murs (mm)<input id="ep-mur" type="number" min="50" max="600" step="10" value="150"></label>
+        <label id="lbl-ilot" class="case large cache" title="Avec la cuisine en U (3 murs)"><input id="ilot" type="checkbox"> Îlot central</label>
+        <div id="champs-ilot" class="grille2 large cache">
+          <label title="Longueur de l'îlot">Longueur îlot (mm)<input id="ilot-longueur" type="number" min="300" step="10" value="1800"></label>
+          <label title="Distance entre le début du mur A (à gauche) et le bout gauche de l'îlot">Depuis la gauche (mm)<input id="ilot-x" type="number" min="0" step="10" value="900"></label>
+          <label class="large" title="Distance entre la face du mur A et l'avant des caissons de l'îlot">Distance du mur A à l'îlot (mm)<input id="ilot-y" type="number" min="600" step="10" value="1800"></label>
+        </div>
+        <label>Plan de travail<select id="pt-type"></select></label>
+        <label title="Épaisseur du plan de travail (la même liste pour tous les matériaux)">Épaisseur<select id="pt-ep"></select></label>
+        <div class="large champ-teinte"><span>Couleur du plan de travail</span><div id="pt-teinte"></div></div>
+        <div class="large champ-teinte"><span>Couleur des façades (toute la cuisine)</span><div id="teinte-ensemble"></div></div>
+      </div>
+      <details class="reglages" open>
+        <summary>Ambiance et finitions</summary>
+        <div class="grille2">
+          <label class="large">Revêtement de sol<select id="amb-sol-type"></select></label>
+          <div class="large champ-teinte"><span>Teinte du sol</span><div id="amb-sol-teintes" class="sol-teintes"></div></div>
+          <label title="Taille des carreaux ou largeur des lames">Format<select id="amb-sol-format"></select></label>
+          <label title="Sens de pose des carreaux ou des lames">Pose<select id="amb-sol-pose"></select></label>
+          <label class="large">Crédence<select id="amb-credence"></select></label>
+          <label>Poignées<select id="amb-poignee"></select></label>
+          <label>Peinture des murs<select id="amb-murs"></select></label>
+        </div>
+      </details>
+      <details class="reglages">
+        <summary>Hauteurs</summary>
+        <div class="grille2">
+          <label>Pieds (mm)<input id="h-pieds" type="number" step="5" value="150"></label>
+          <label title="Selon le plan de travail choisi">Plan de travail (mm)<input id="h-comptoir" type="number" readonly value="30"></label>
+          <label title="Le haut des caissons hauts est toujours aligné sur le haut des colonnes">Haut des hauts (mm)<input id="h-hauts" type="number" readonly value="2140"></label>
+        </div>
+        <p class="aide">Caissons hauts : 600 mm au-dessus des caissons bas (sans plan de travail), haut aligné sur les colonnes, même sans colonne.</p>
+      </details>
+    </section>
+    </div>
+    <div id="pd-projet" class="pd-volet cache">
+    <section class="arbre">
+      <h2>Projet</h2>
+      <div id="occupation" class="occupation"></div>
+      <ul id="liste-caissons" class="liste-caissons"></ul>
+    </section>
+    </div>
+  </aside>
+</main>
+<footer id="etat-barre" class="etat-barre"></footer>
+
+<div id="fenetre" class="fond-fenetre cache">
+  <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="f-titre">
+    <h3 id="f-titre">Nouveau projet</h3>
+    <div id="f-projet" class="grille2">
+      <label>Nom du projet<input id="f-nom" type="text" placeholder="Cuisine Tremblay"></label>
+      <label>Client<input id="f-client" type="text" placeholder="M. Tremblay"></label>
+    </div>
+    <div id="f-depart-bloc">
+    <div class="t-section">Pour commencer</div>
+    <div class="cartes-outil">
+      <label class="carte-outil">
+        <input type="radio" name="f-depart" value="releve" checked>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8h20v6H22z"/><path d="M18 11h-6v45h40V11h-6"/><path d="M20 26h24M20 35h24M20 44h14"/></svg>
+        <b>Relevé des mesures</b>
+        <span>Je note les mesures prises chez le client, puis je les applique</span>
+      </label>
+      <label class="carte-outil">
+        <input type="radio" name="f-depart" value="plan2d">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 50V14h34v20h10v16z"/><circle cx="10" cy="50" r="3"/><circle cx="10" cy="14" r="3"/><circle cx="44" cy="14" r="3"/><path d="M48 6l8 8-22 22h-8v-8z"/></svg>
+        <b>De zéro dans le Plan 2D</b>
+        <span>Je dessine les murs à la souris en tapant leurs longueurs</span>
+      </label>
+    </div>
+    </div>
+    <div class="t-section">Outil de coupe des panneaux</div>
+    <div class="cartes-outil">
+      <label class="carte-outil">
+        <input type="radio" name="f-outil" value="scie" checked>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="5"/><path d="M32 8l3 5h-6zM32 56l-3-5h6zM8 32l5-3v6zM56 32l-5 3v-6zM15 15l6 1-5 5zM49 49l-6-1 5-5zM49 15l-1 6-5-5zM15 49l1-6 5 5z"/></svg>
+        <b>Scie à panneaux</b>
+        <span>Coupes droites qui traversent tout le panneau</span>
+      </label>
+      <label class="carte-outil">
+        <input type="radio" name="f-outil" value="cnc">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h20v14H22z"/><path d="M26 20h12l-3 10h-6z"/><path d="M32 30v14"/><path d="M8 50h48M8 56h48M8 50v6M56 50v6"/><path d="M28 44h8"/></svg>
+        <b>CNC</b>
+        <span>Pièces imbriquées librement, découpe à la fraise</span>
+      </label>
+    </div>
+    <label class="ligne-ep"><span id="f-ep-label">Épaisseur du disque</span><input id="f-ep" type="number" step="0.1" min="0.1"><span>mm</span></label>
+    <p id="f-erreur" class="f-erreur cache"></p>
+    <p id="f-aide" class="aide"></p>
+    <div class="f-actions">
+      <button id="f-annuler" data-ic="fermer">Annuler</button>
+      <button id="f-ok" class="principal act-creer" data-ic="valider">Créer le projet</button>
+    </div>
+  </div>
+</div>
+<div id="menu-caissons" class="menu-electro cache" role="menu" aria-label="Caissons">
+  <button role="menuitem" data-ajout="bas"><svg viewBox="0 0 48 48"><path d="M8 14h32"/><path d="M10 17h28v21H10z"/><path d="M24 17v21"/><path d="M21 22v4M27 22v4"/></svg><span><b>Caisson bas</b><small>600 × 720 × 560 mm · portes et tablettes</small></span></button>
+  <button role="menuitem" data-ajout="tiroirs"><svg viewBox="0 0 48 48"><path d="M8 14h32"/><path d="M10 17h28v21H10z"/><path d="M10 24h28M10 31h28"/><path d="M21 20.5h6M21 27.5h6M21 34.5h6"/></svg><span><b>Caisson à tiroirs</b><small>600 × 720 × 560 mm · 3 tiroirs</small></span></button>
+  <button role="menuitem" data-ajout="haut"><svg viewBox="0 0 48 48"><path d="M8 8h32v18H8z"/><path d="M24 8v18"/><path d="M21 20v3M27 20v3"/></svg><span><b>Caisson haut</b><small>600 × 720 × 320 mm · accroché au mur</small></span></button>
+  <button role="menuitem" data-ajout="colonne"><svg viewBox="0 0 48 48"><path d="M15 4h18v38H15z"/><path d="M15 20h18"/><path d="M29 12v4M29 26v6"/></svg><span><b>Colonne</b><small>600 × 2 040 × 560 mm · pleine hauteur</small></span></button>
+  <p class="menu-titre">Caissons d'angle · posés dans le coin</p>
+  <button role="menuitem" data-ajout="angle_bas"><svg viewBox="0 0 48 48"><path d="M6 6h36v14H20v22H6z"/><path d="M20 20l-4 4"/><path d="M32 13h4"/></svg><span><b>Angle bas en L</b><small>900 × 900 × 720 mm · 2 portes pliantes</small></span></button>
+  <button role="menuitem" data-ajout="angle_haut"><svg viewBox="0 0 48 48"><path d="M10 10h28v10H20v18H10z" stroke-dasharray="4 3"/><path d="M20 20l-3 3"/><path d="M30 15h4"/></svg><span><b>Angle haut en L</b><small>600 × 600 × 720 mm · accroché au mur</small></span></button>
+  <button role="menuitem" data-ajout="aveugle_bas"><svg viewBox="0 0 48 48"><path d="M6 14h36v24H6z"/><path d="M6 14l16 24M14 14l8 12" stroke-width="1.2"/><path d="M22 14v24M26 14v24"/><path d="M29 19v4"/></svg><span><b>Coin aveugle bas</b><small>1 100 × 720 × 560 mm · porte 450 mm + fileur</small></span></button>
+  <button role="menuitem" data-ajout="aveugle_haut"><svg viewBox="0 0 48 48"><path d="M8 8h32v18H8z"/><path d="M8 8l12 18M14 8l6 9" stroke-width="1.2"/><path d="M20 8v18M24 8v18"/><path d="M27 20v3"/></svg><span><b>Coin aveugle haut</b><small>800 × 720 × 320 mm · porte 400 mm + fileur</small></span></button>
+  <p class="menu-astuce">D'autres tailles toutes prêtes : bouton « Bibliothèque ».</p>
+</div>
+<div id="menu-electro" class="menu-electro cache" role="menu" aria-label="Équipements">
+  <button role="menuitem" data-ajout="evier"><svg viewBox="0 0 48 48"><path d="M6 20h36"/><path d="M12 20v4a6 6 0 0 0 6 6h12a6 6 0 0 0 6-6v-4"/><path d="M24 20v-9a4 4 0 0 1 8 0"/><path d="M8 34h32v8H8z"/></svg><span><b>Caisson d'évier</b><small>900 mm · évier, égouttoir, mitigeur</small></span></button>
+  <button role="menuitem" data-ajout="four"><svg viewBox="0 0 48 48"><path d="M8 8h32v34H8z"/><path d="M8 16h32"/><path d="M13 22h22v14H13z"/><circle cx="15" cy="12" r="1.5"/><circle cx="22" cy="12" r="1.5"/></svg><span><b>Cuisinière / four</b><small>762 × 914 mm · dans le rang bas</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="four" data-modele="standard" title="Cuisinière 30 po · 762 mm">762 mm (30 po)</button><button role="menuitem" data-ajout="four" data-modele="large" title="Cuisinière 36 po · 914 mm">914 mm (36 po) · 6 feux</button><button role="menuitem" data-ajout="four" data-modele="compacte" title="Cuisinière compacte · 610 mm">610 mm (24 po)</button></div>
+  <button role="menuitem" data-ajout="frigo"><svg viewBox="0 0 48 48"><path d="M13 3h22v42H13z"/><path d="M13 19h22"/><path d="M31 9v6M31 24v10"/></svg><span><b>Réfrigérateur</b><small>762 × 1 778 mm · pleine hauteur</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="frigo" data-modele="standard" title="Congélateur en haut · 762 mm">Standard 762 mm</button><button role="menuitem" data-ajout="frigo" data-modele="deux_portes" title="Portes côte à côte, congélateur en bas · 914 mm">Deux portes 914 mm</button><button role="menuitem" data-ajout="frigo" data-modele="cote_a_cote" title="Côte à côte, pleine hauteur · 914 mm">Américain 914 mm</button><button role="menuitem" data-ajout="frigo" data-modele="compact" title="Une porte · 610 mm">Compact 610 mm</button></div>
+  <button role="menuitem" data-ajout="lave_vaisselle"><svg viewBox="0 0 48 48"><path d="M9 10h30v32H9z"/><path d="M9 17h30"/><path d="M18 22h12"/><circle cx="33" cy="13.5" r="1.5"/></svg><span><b>Lave-vaisselle</b><small>610 × 720 mm · sous le plan de travail</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="lave_vaisselle" data-modele="standard" title="24 po · 610 mm">Standard 610 mm</button><button role="menuitem" data-ajout="lave_vaisselle" data-modele="integre" title="Façade assortie aux caissons">Intégré 610 mm</button><button role="menuitem" data-ajout="lave_vaisselle" data-modele="compact" title="18 po · 457 mm">Compact 457 mm</button></div>
+  <button role="menuitem" data-ajout="hotte"><svg viewBox="0 0 48 48"><path d="M20 4h8v18h-8z"/><path d="M20 22L8 34h32L28 22"/><path d="M8 34h32v4H8z"/></svg><span><b>Hotte</b><small>762 mm de large · au-dessus de la cuisson</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="hotte" data-modele="cheminee" title="Murale à cheminée · 762 mm">Cheminée 762 mm</button><button role="menuitem" data-ajout="hotte" data-modele="large" title="Murale à cheminée · 914 mm">Cheminée 914 mm</button><button role="menuitem" data-ajout="hotte" data-modele="vitree" title="Visière en verre · 762 mm">Vitrée 762 mm</button></div>
+  <p class="menu-titre">Encastrés dans un caisson · posés sur le plan</p>
+  <button role="menuitem" data-ajout="four_encastre"><svg viewBox="0 0 48 48"><path d="M8 8h32v32H8z"/><path d="M8 15h32"/><path d="M13 20h22v14H13z"/><path d="M16 18h16"/></svg><span><b>Four encastrable</b><small>dans une colonne ou sous le plan · modèle adapté à la largeur</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="four_encastre" data-modele="f60" title="595 × 595 mm">600 mm</button><button role="menuitem" data-ajout="four_encastre" data-modele="f45" title="595 × 455 mm">450 mm combiné</button><button role="menuitem" data-ajout="four_encastre" data-modele="vapeur" title="595 × 455 mm">Vapeur 450 mm</button><button role="menuitem" data-ajout="four_encastre" data-modele="f76" title="762 × 724 mm">762 mm (30 po)</button><button role="menuitem" data-ajout="four_encastre" data-modele="f90" title="897 × 477 mm">900 mm</button></div>
+  <button role="menuitem" data-ajout="micro_ondes"><svg viewBox="0 0 48 48"><path d="M6 12h36v24H6z"/><path d="M10 16h20v16H10z"/><path d="M35 18v2M35 24v2"/></svg><span><b>Micro-ondes</b><small>encastré (niche) ou posé sur le plan</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="micro_ondes" data-modele="e38" title="595 × 382 mm">Encastré 380 mm</button><button role="menuitem" data-ajout="micro_ondes" data-modele="e45" title="595 × 455 mm">Encastré 450 mm</button><button role="menuitem" data-ajout="micro_ondes" data-modele="pose" title="500 × 300 mm">À poser 500 mm</button></div>
+  <button role="menuitem" data-ajout="plaque"><svg viewBox="0 0 48 48"><path d="M4 22h40v6H4z"/><circle cx="15" cy="25" r="3"/><circle cx="33" cy="25" r="3"/></svg><span><b>Plaque de cuisson</b><small>sur un caisson bas · découpe du plan indiquée</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="plaque" data-modele="i60" title="590 mm">Induction 600 mm</button><button role="menuitem" data-ajout="plaque" data-modele="i80" title="800 mm">Induction 800 mm</button><button role="menuitem" data-ajout="plaque" data-modele="g75" title="750 mm">Gaz 750 mm</button><button role="menuitem" data-ajout="plaque" data-modele="g90" title="900 mm">Gaz 900 mm</button><button role="menuitem" data-ajout="plaque" data-modele="i30" title="300 mm">Domino 300 mm</button></div>
+  <button role="menuitem" data-ajout="machine_cafe"><svg viewBox="0 0 48 48"><path d="M10 6h28v36H10z"/><path d="M18 14h12v10H18z"/><path d="M22 28h4v6h-4z"/></svg><span><b>Machine à café</b><small>encastrée · 595 × 455 mm</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="machine_cafe" data-modele="e45" title="595 × 455 mm">450 mm</button></div>
+  <button role="menuitem" data-ajout="tiroir_chauffant"><svg viewBox="0 0 48 48"><path d="M8 18h32v12H8z"/><path d="M18 24h12"/></svg><span><b>Tiroir chauffant</b><small>sous le four</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="tiroir_chauffant" data-modele="t14" title="595 × 140 mm">140 mm</button><button role="menuitem" data-ajout="tiroir_chauffant" data-modele="t29" title="595 × 290 mm">290 mm</button></div>
+  <button role="menuitem" data-ajout="frigo_integre"><svg viewBox="0 0 48 48"><path d="M13 3h22v42H13z"/><path d="M13 20h22"/><path d="M31 9v6M31 25v10"/><path d="M9 3v42"/></svg><span><b>Réfrigérateur intégrable</b><small>dans une colonne · façade assortie</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="frigo_integre" data-modele="r178" title="556 × 1 772 mm">1 780 mm</button><button role="menuitem" data-ajout="frigo_integre" data-modele="r122" title="556 × 1 218 mm">1 220 mm</button><button role="menuitem" data-ajout="frigo_integre" data-modele="r88" title="596 × 818 mm">Sous plan 820 mm</button></div>
+  <button role="menuitem" data-ajout="cave_vin"><svg viewBox="0 0 48 48"><path d="M10 8h28v34H10z"/><path d="M14 14h20M14 20h20M14 26h20M14 32h20"/></svg><span><b>Cave à vin</b><small>sous le plan de travail</small></span></button>
+  <div class="menu-modeles" role="group" aria-label="Modèles"><button role="menuitem" data-ajout="cave_vin" data-modele="c60" title="595 mm">600 mm</button><button role="menuitem" data-ajout="cave_vin" data-modele="c30" title="295 mm">300 mm</button></div>
+  <p class="menu-astuce">Choisis un modèle ; ses dimensions restent modifiables dans l'inspecteur.</p>
+</div>
+<div id="menu-plus" class="menu-electro menu-court cache" role="menu" aria-label="Autres réglages">
+  <label class="case menu-case"><input id="p-chant" type="checkbox"> Retirer l'épaisseur du chant des cotes de coupe</label>
+  <button role="menuitem" id="b-menu-tarifs" data-ic="euro">Tarifs du devis…</button>
+  <button role="menuitem" id="b-menu-outil" data-ic="reglages">Outil de coupe (scie / CNC)…</button>
+</div>
+<div id="menu-options-vue" class="menu-electro menu-court cache" role="menu" aria-label="Options d'affichage">
+  <button role="menuitem" id="b-milieux" class="actif" data-ic="axe" title="Afficher le milieu de chaque mur (axe de symétrie)">Milieux des murs</button>
+  <button role="menuitem" id="b-ouvrir-tout" data-ic="porte" title="Ouvrir ou fermer toutes les portes et tiroirs (double-clic sur un caisson pour l'ouvrir seul)">Ouvrir les portes</button>
+</div>
+<div id="menu-ed-plus" class="menu-electro menu-court cache" role="menu" aria-label="Autres actions sur l'élément">
+  <button role="menuitem" id="ed-gauche" data-ic="gauche" title="Déplacer vers la gauche (100 mm ou d'une place)">Déplacer à gauche</button>
+  <button role="menuitem" id="ed-droite" data-ic="droite" title="Déplacer vers la droite (100 mm ou d'une place)">Déplacer à droite</button>
+  <button role="menuitem" id="ed-modele" data-ic="etoile" title="Garder ce caisson dans la bibliothèque pour le réutiliser dans d'autres cuisines">Enregistrer comme modèle</button>
+</div>
+<div id="menu-affichage-3d" class="menu-electro menu-court cache" role="menu" aria-label="Affichage de la 3D">
+  <div id="ma3-place" class="ma3-place"></div>
+  <button role="menuitem" type="button" id="ma3-axes" data-ic="axe">Axes des murs</button>
+  <button role="menuitem" type="button" id="ma3-legende" data-ic="liste">Légende des couleurs</button>
+</div>
+<div id="menu-ouvertures" class="menu-electro cache" role="menu" aria-label="Éléments du mur">
+  <button role="menuitem" data-ajout="fenetre"><svg viewBox="0 0 48 48"><path d="M9 8h30v28H9z"/><path d="M24 8v28M9 22h30"/><path d="M6 36h36"/></svg><span><b>Fenêtre</b><small>1 200 × 1 200 mm · allège 1 000 mm</small></span></button>
+  <button role="menuitem" data-ajout="porte"><svg viewBox="0 0 48 48"><path d="M14 4h20v40H14z"/><path d="M29 24h2"/><path d="M8 44h32"/></svg><span><b>Porte</b><small>900 × 2 100 mm</small></span></button>
+  <button role="menuitem" data-ajout="poteau"><svg viewBox="0 0 48 48"><path d="M4 40h40"/><path d="M18 6h12v34H18z"/><path d="M18 14l12 8M18 24l12 8M18 32l8 6"/></svg><span><b>Poteau dans le mur</b><small>300 mm de large · dépasse de 200 mm</small></span></button>
+  <button role="menuitem" data-ajout="poutre"><svg viewBox="0 0 48 48"><path d="M4 6h40"/><path d="M8 6v10h32V6"/><path d="M12 16l8-10M22 16l8-10M32 16l7-9"/></svg><span><b>Poutre au plafond</b><small>1 200 mm de long · retombée 250 mm · dépasse de 300 mm</small></span></button>
+  <button role="menuitem" data-ajout="coffrage"><svg viewBox="0 0 48 48"><path d="M4 42h40"/><path d="M8 42V32h32v10"/><circle cx="16" cy="37" r="2.5"/><circle cx="26" cy="37" r="2.5"/></svg><span><b>Coffrage au sol</b><small>tuyaux, chauffage · 200 mm de haut · dépasse de 150 mm</small></span></button>
+</div>
+<div id="tf-fond" class="fond-fenetre cache">
+  <div class="fenetre tf-fenetre" role="dialog" aria-modal="true" aria-labelledby="tf-titre">
+    <h2 id="tf-titre">Tarifs du devis</h2>
+    <p class="tf-aide">Ces prix servent à tous les devis. Règle-les selon ton marché ; tu peux toujours changer un prix dans un projet précis.</p>
+    <div id="tf-corps" class="tf-corps"></div>
+    <p id="tf-erreur" class="f-erreur cache"></p>
+    <div class="tf-boutons">
+      <button type="button" id="tf-defaut" data-ic="reset">Valeurs par défaut</button>
+      <div class="espace"></div>
+      <button type="button" id="tf-annuler" data-ic="fermer">Annuler</button>
+      <button type="button" id="tf-enregistrer" class="principal" data-ic="enregistrer">Enregistrer</button>
+    </div>
+  </div>
+</div>
+<div id="bi-fond" class="fond-fenetre cache">
+  <div class="fenetre bi-fenetre" role="dialog" aria-modal="true" aria-labelledby="bi-titre">
+    <div class="bi-tete">
+      <h3 id="bi-titre">Bibliothèque de caissons</h3>
+      <input id="bi-recherche" type="search" placeholder="Chercher : 600, tiroirs, évier…" aria-label="Chercher un modèle">
+      <button id="bi-fermer" class="fantome" data-ic="fermer" aria-label="Fermer la bibliothèque">Fermer</button>
+    </div>
+    <nav id="bi-onglets" class="bi-onglets">
+      <button data-onglet="standards" class="actif">Standard</button>
+      <button data-onglet="personnels">Mes caissons <span id="bi-nb-perso" class="badge"></span></button>
+    </nav>
+    <div id="bi-categories" class="puces bi-categories" role="group" aria-label="Catégories">
+      <button data-cat="tous" class="actif">Tous</button>
+      <button data-cat="bas">Bas</button>
+      <button data-cat="evier">Évier</button>
+      <button data-cat="tiroirs">Tiroirs</button>
+      <button data-cat="haut">Hauts</button>
+      <button data-cat="colonne">Colonnes</button>
+      <button data-cat="angle">Angles</button>
+    </div>
+    <div id="bi-enregistrer" class="bi-enregistrer cache">
+      <div><b>Créer un modèle à partir du caisson sélectionné</b><span id="bi-sel"></span></div>
+      <label class="bi-champ-nom">Nom du modèle <input id="bi-nom" type="text" maxlength="60" placeholder="Ex. : Bas 550 sous fenêtre"></label>
+      <button id="bi-ok" class="principal" data-ic="enregistrer">Enregistrer</button>
+    </div>
+    <div id="bi-grille" class="bi-grille"></div>
+    <p class="aide">Clique sur un modèle pour l'ajouter à la cuisine. Les modèles standard suivent les règles de l'atelier ; « Mes caissons » sont communs à tous tes projets.</p>
+  </div>
+</div>
+<div id="message" class="message cache"></div>
+<div id="impression" class="impression"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
